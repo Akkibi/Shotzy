@@ -17,7 +17,7 @@ const DEFAULTS = {
 };
 
 const TESSDATA_DIR = GLib.getenv('TESSDATA_PREFIX') ||
-    ['/usr/share/tesseract/tessdata', '/usr/share/tessdata', '/usr/share/tesseract-ocr/5/tessdata', '/usr/share/tesseract-ocr/4.00/tessdata']
+    [GLib.build_filenamev([GLib.get_user_data_dir(), 'tessdata']), '/usr/share/tesseract/tessdata', '/usr/share/tessdata', '/usr/share/tesseract-ocr/5/tessdata', '/usr/share/tesseract-ocr/4.00/tessdata']
         .find(dir => GLib.file_test(dir, GLib.FileTest.IS_DIR)) || '/usr/share/tessdata';
 const DEFAULT_OCR_LANGUAGES = ['eng'];
 const HIDDEN_TESSERACT_LANGUAGES = new Set(['osd']);

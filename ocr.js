@@ -28,7 +28,7 @@ const DEFAULT_OCR = {
     closeAfterCopy: false,
 };
 const TESSDATA_DIR = GLib.getenv('TESSDATA_PREFIX') ||
-    ['/usr/share/tesseract/tessdata', '/usr/share/tessdata', '/usr/share/tesseract-ocr/5/tessdata', '/usr/share/tesseract-ocr/4.00/tessdata']
+    [GLib.build_filenamev([GLib.get_user_data_dir(), 'tessdata']), '/usr/share/tesseract/tessdata', '/usr/share/tessdata', '/usr/share/tesseract-ocr/5/tessdata', '/usr/share/tesseract-ocr/4.00/tessdata']
         .find(dir => GLib.file_test(dir, GLib.FileTest.IS_DIR)) || '/usr/share/tessdata';
 
 const OCRHighlightOverlay = GObject.registerClass(
@@ -416,7 +416,7 @@ export class ScreenshotOCRController {
         this._cancelActiveSubprocess();
 
         const language = _buildTesseractLanguageArgument(this._ocrConfig.languages);
-        const argv = ['tesseract', imagePath, 'stdout', '-l', language, '--psm', '11', 'tsv'];
+        const argv = ['tesseract', imagePath, 'stdout', '--tessdata-dir', TESSDATA_DIR, '-l', language, '--psm', '11', 'tsv'];
         const subprocess = Gio.Subprocess.new(
             argv,
             Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE
