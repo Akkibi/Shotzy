@@ -23,11 +23,13 @@ const DEFAULT_OCR = {
     enabled: true,
     confidence: 10,
     maxEdge: 2400,
-    languages: ['eng'],
+    languages: ['eng', 'fra'],
     searchEngine: 'google',
     closeAfterCopy: false,
 };
-const TESSDATA_DIR = GLib.getenv('TESSDATA_PREFIX') || '/usr/share/tessdata';
+const TESSDATA_DIR = GLib.getenv('TESSDATA_PREFIX') ||
+    ['/usr/share/tesseract/tessdata', '/usr/share/tessdata', '/usr/share/tesseract-ocr/5/tessdata', '/usr/share/tesseract-ocr/4.00/tessdata']
+        .find(dir => GLib.file_test(dir, GLib.FileTest.IS_DIR)) || '/usr/share/tessdata';
 
 const OCRHighlightOverlay = GObject.registerClass(
 class OCRHighlightOverlay extends St.DrawingArea {
