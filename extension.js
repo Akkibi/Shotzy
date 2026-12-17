@@ -265,13 +265,12 @@ export default class ShotzyExtension extends Extension {
                 }),
                 can_focus: true,
             });
-            this._ocrButton.set_style('margin-left: 10px;');
+            this._ocrButton.set_style('margin-top: 10px;');
             this._ocrButtonClickedId = this._ocrButton.connect('clicked', () => {
                 this._handleOcrClick().catch(e => {
                     log(`Shotzy OCR error: ${e.message}`);
                 });
             });
-            ui._showPointerButtonContainer.add_child(this._ocrButton);
 
             const ocrTooltip = new Tooltip(this._ocrButton, 'Extract text');
             ui.add_child(ocrTooltip);
@@ -331,7 +330,7 @@ export default class ShotzyExtension extends Extension {
             this._qrButton.can_focus = showQrButton;
         }
 
-        if (showQrButton)
+        if (showQrButton || showOcrButton)
             this._ensureQrLayout(ui);
         else
             this._restoreDefaultLayout(ui);
@@ -341,11 +340,11 @@ export default class ShotzyExtension extends Extension {
         if (this._lensButton && this._lensButton.get_parent() !== ui._showPointerButtonContainer)
             ui._showPointerButtonContainer.add_child(this._lensButton);
 
-        if (this._ocrButton && this._ocrButton.get_parent() !== ui._showPointerButtonContainer)
-            ui._showPointerButtonContainer.add_child(this._ocrButton);
-
         if (this._qrButton && this._lensSideBox && this._qrButton.get_parent() !== this._lensSideBox)
-            this._lensSideBox.add_child(this._qrButton);
+            this._lensSideBox.insert_child_at_index(this._qrButton, 0);
+
+        if (this._ocrButton && this._lensSideBox && this._ocrButton.get_parent() !== this._lensSideBox)
+            this._lensSideBox.add_child(this._ocrButton);
     }
 
     _ensureQrLayout(ui) {
@@ -371,6 +370,7 @@ export default class ShotzyExtension extends Extension {
         this._lensSideBox.set_style('margin-left: 16px; padding-left: 16px; border-left: 1px solid rgba(255,255,255,0.2);');
 
         this._lensSideBox.add_child(this._qrButton);
+        this._lensSideBox.add_child(this._ocrButton);
 
         const typeContainer = ui._typeButtonContainer;
         const bottomContainer = ui._bottomRowContainer;
@@ -414,6 +414,9 @@ export default class ShotzyExtension extends Extension {
 
         if (this._qrButton && this._lensSideBox && this._qrButton.get_parent() === this._lensSideBox)
             this._lensSideBox.remove_child(this._qrButton);
+
+        if (this._ocrButton && this._lensSideBox && this._ocrButton.get_parent() === this._lensSideBox)
+            this._lensSideBox.remove_child(this._ocrButton);
 
         this._lensInnerVBox?.destroy();
         this._lensInnerVBox = null;
