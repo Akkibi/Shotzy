@@ -75,6 +75,8 @@ export default class ShotzyExtension extends Extension {
         );
         this._lensButtonClickedId = 0;
         this._qrButtonClickedId = 0;
+        this._ocrButtonClickedId = 0;
+        this._ocrArmed = false;
         this._settingsChangedId = 0;
         this._uiOpenOriginal = null;
         this._areaSelectorUpdateOriginal = null;
@@ -87,7 +89,7 @@ export default class ShotzyExtension extends Extension {
         this._hookScreenshotUI();
         this._injectLensButton();
         this._settingsChangedId = this._settings.connect('changed', (_settings, key) => {
-            if (key === 'show-google-lens-button' || key === 'show-qr-button')
+            if (key === 'show-google-lens-button' || key === 'show-qr-button' || key === 'ocr-enabled')
                 this._syncActionButtons();
         });
     }
@@ -137,6 +139,15 @@ export default class ShotzyExtension extends Extension {
             this._lensButton = null;
         }
 
+        if (this._ocrButton) {
+            if (this._ocrButtonClickedId) {
+                this._ocrButton.disconnect(this._ocrButtonClickedId);
+                this._ocrButtonClickedId = 0;
+            }
+            this._ocrButton.destroy();
+            this._ocrButton = null;
+        }
+
         if (this._qrButton) {
             if (this._qrButtonClickedId) {
                 this._qrButton.disconnect(this._qrButtonClickedId);
@@ -175,15 +186,8 @@ export default class ShotzyExtension extends Extension {
             this._uiOpenOriginal = ui.open;
             ui.open = async (...args) => {
                 const result = await this._uiOpenOriginal.apply(ui, args);
-
-                if (ui._shotButton?.checked) {
-                    this._ocrController.start(ui).catch(e => {
-                        log(`Shotzy: OCR start failed: ${e.message}`);
-                    });
-                } else {
-                    this._ocrController.reset();
-                }
-
+                this._ocrArmed = false;
+                this._ocrController.reset();
                 return result;
             };
         }
@@ -199,12 +203,15 @@ export default class ShotzyExtension extends Extension {
 
         if (!this._uiClosedId) {
             this._uiClosedId = ui.connect('closed', () => {
+                this._ocrArmed = false;
                 this._ocrController.reset();
             });
         }
 
         if (ui._areaSelector && !this._areaSelectorDragEndedId) {
             this._areaSelectorDragEndedId = ui._areaSelector.connect('drag-ended', () => {
+                if (!this._ocrArmed)
+                    return;
                 this._ocrController.refineSelection(ui).catch(e => {
                     log(`Shotzy: OCR selection refine failed: ${e.message}`);
                 });
@@ -249,6 +256,28 @@ export default class ShotzyExtension extends Extension {
             this._tooltips.push(lensTooltip);
         }
 
+        if (!this._ocrButton) {
+            this._ocrButton = new St.Button({
+                style_class: 'screenshot-ui-show-pointer-button',
+                child: new St.Icon({
+                    icon_name: 'insert-text-symbolic',
+                    icon_size: 24,
+                }),
+                can_focus: true,
+            });
+            this._ocrButton.set_style('margin-left: 10px;');
+            this._ocrButtonClickedId = this._ocrButton.connect('clicked', () => {
+                this._handleOcrClick().catch(e => {
+                    log(`Shotzy OCR error: ${e.message}`);
+                });
+            });
+            ui._showPointerButtonContainer.add_child(this._ocrButton);
+
+            const ocrTooltip = new Tooltip(this._ocrButton, 'Extract text');
+            ui.add_child(ocrTooltip);
+            this._tooltips.push(ocrTooltip);
+        }
+
         if (!this._qrButton) {
             this._qrButton = new St.Button({
                 style_class: 'screenshot-ui-show-pointer-button',
@@ -282,6 +311,13 @@ export default class ShotzyExtension extends Extension {
 
         const showLensButton = this._settings?.get_boolean('show-google-lens-button') ?? true;
         const showQrButton = this._settings?.get_boolean('show-qr-button') ?? true;
+        const showOcrButton = this._settings?.get_boolean('ocr-enabled') ?? true;
+
+        if (this._ocrButton) {
+            this._ocrButton.visible = showOcrButton;
+            this._ocrButton.reactive = showOcrButton;
+            this._ocrButton.can_focus = showOcrButton;
+        }
 
         if (this._lensButton) {
             this._lensButton.visible = showLensButton;
@@ -304,6 +340,9 @@ export default class ShotzyExtension extends Extension {
     _ensureButtonsAttached(ui) {
         if (this._lensButton && this._lensButton.get_parent() !== ui._showPointerButtonContainer)
             ui._showPointerButtonContainer.add_child(this._lensButton);
+
+        if (this._ocrButton && this._ocrButton.get_parent() !== ui._showPointerButtonContainer)
+            ui._showPointerButtonContainer.add_child(this._ocrButton);
 
         if (this._qrButton && this._lensSideBox && this._qrButton.get_parent() !== this._lensSideBox)
             this._lensSideBox.add_child(this._qrButton);
@@ -428,6 +467,22 @@ export default class ShotzyExtension extends Extension {
             log(`Shotzy capture error: ${e.message}`);
             ui.close();
         }
+    }
+
+    async _handleOcrClick() {
+        const ui = Main.screenshotUI;
+        if (!ui?._selectionButton?.checked) {
+            this._showScreenshotMessage('Switch to selection mode to extract text.');
+            return;
+        }
+
+        if (!GLib.find_program_in_path('tesseract')) {
+            this._showScreenshotMessage('Tesseract is not installed.');
+            return;
+        }
+
+        this._ocrArmed = true;
+        await this._ocrController.start(ui);
     }
 
     async _handleQRClick() {
